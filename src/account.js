@@ -22,7 +22,8 @@ export class Account {
     }
 
     async scanInbox() {
-        if (this.goaAccount.get_account().mail_disabled) return;
+        const { mail_disabled, attention_needed } = this.goaAccount.get_account();
+        if (mail_disabled || attention_needed) return;
 
         try {
             const messages = await this._fetchMessages();
