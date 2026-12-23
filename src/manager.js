@@ -30,6 +30,14 @@ export class Manager {
         this._httpSession = new Soup.Session();
         this._httpSession.set_timeout(10);
 
+        this._networkMonitor = Gio.NetworkMonitor.get_default();
+        this._online = this._networkMonitor.network_available;
+        this._networkMonitor.connectObject(
+            'network-changed',
+            this._onNetworkChanged.bind(this),
+            this,
+        );
+
         this._settings.connectObject(
             'changed::check-interval',
             this._restartTimer.bind(this),
@@ -71,6 +79,7 @@ export class Manager {
 
         this._settings.disconnectObject(this);
         this._goaClient?.disconnectObject(this);
+        this._networkMonitor.disconnectObject(this);
 
         this._stopTimer();
 
@@ -83,6 +92,7 @@ export class Manager {
         this._settings = null;
         this._goaClient = null;
         this._httpSession = null;
+        this._networkMonitor = null;
         this._cancellable = null;
     }
 
@@ -104,6 +114,8 @@ export class Manager {
     }
 
     async _checkAllAccounts() {
+        if (!this._networkMonitor.network_available) return;
+
         await Promise.allSettled(this._accounts.map((acc) => acc.scanInbox()));
         this._saveNotifiedIds();
     }
@@ -128,6 +140,15 @@ export class Manager {
         this._stopTimer();
         if (this._accounts.length > 0) {
             this._startTimer();
+        }
+    }
+
+    _onNetworkChanged(_monitor, available) {
+        if (available === this._online) return;
+
+        this._online = available;
+        if (available) {
+            this._checkAllAccounts();
         }
     }
 
